@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flash Flood Prediction | SIH26192 Multi-Source Early Warning</title>
+  <meta
+    name="description"
+    content="Flash Flood Prediction for Hilly Regions Using Multi-Source Data (SIH26192) — operational early warning dashboard with satellite basin mapping, rainfall, soil moisture, stream gauge, and terrain fusion."
+  />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Bootstrap 5.3 & Bootstrap Icons -->
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+  />
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+    rel="stylesheet"
+  />
+
+  <!-- Custom Styles -->
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body id="top">
+  <!-- Top Command Navbar -->
+  <nav class="navbar navbar-expand-xl navbar-dark top-navbar sticky-top">
+    <div class="container-fluid px-3 px-lg-4">
+      <a class="navbar-brand d-flex align-items-center gap-2" href="#top">
+        <span class="brand-badge">
+          <i class="bi bi-tsunami"></i>
+        </span>
+        <div class="lh-sm">
+          <div class="fw-bold fs-6 tracking-tight d-flex align-items-center gap-2">
+            <span>Flash Flood Prediction</span>
+            <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle d-none d-sm-inline-block xsmall">
+              SIH26192
+            </span>
+          </div>
+          <div class="brand-subtitle">Hilly Regions Multi-Source Early Warning System</div>
+        </div>
+      </a>
+
+      <button
+        class="navbar-toggler border-secondary"
+        type="button"
+        data-bs-toggle="collapse"
+        data-bs-target="#navbarControls"
+        aria-controls="navbarControls"
+        aria-expanded="false"
+        aria-label="Toggle command controls"
+      >
+        <span class="navbar-toggler-icon"></span>
+      </button>
+
+      <div class="collapse navbar-collapse mt-3 mt-xl-0" id="navbarControls">
+        <div class="ms-auto d-flex flex-column flex-xl-row align-items-stretch align-items-xl-center gap-2 gap-xl-2">
+          <!-- Live Telemetry Clock & Stream Toggle -->
+          <div class="d-flex align-items-center gap-2 nav-pill-group px-2 py-1 rounded-2">
+            <span id="livePulseDot" class="live-dot live-dot-active" title="Telemetry stream status"></span>
+            <span id="istClock" class="font-mono xsmall text-light opacity-90">--:--:-- IST</span>
+            <button
+              type="button"
+              id="btnToggleStream"
+              class="btn btn-xs btn-outline-info"
+              title="Toggle live telemetry simulation ticks"
+            >
+              <i id="streamIcon" class="bi bi-pause-fill"></i>
+              <span id="streamLabel">Live</span>
+            </button>
+          </div>
+
+          <!-- Station Selector -->
+          <div class="d-flex align-items-center gap-2">
+            <label for="stationSelector" class="text-light xsmall text-nowrap mb-0 opacity-75 d-none d-xxl-inline">
+              <i class="bi bi-geo-alt-fill text-info me-1"></i>Basin:
+            </label>
+            <select
+              id="stationSelector"
+              class="form-select form-select-sm station-select"
+              aria-label="Select hilly monitoring station"
+            ></select>
+          </div>
+
+          <!-- Scenario Toggle -->
+          <div class="btn-group btn-group-sm scenario-toggle" role="group" aria-label="Simulation scenario mode">
+            <button
+              type="button"
+              id="btnNormalMode"
+              class="btn btn-scenario active"
+              data-scenario="normal"
+            >
+              <i class="bi bi-cloud-rain me-1"></i>Normal
+            </button>
+            <button
+              type="button"
+              id="btnCloudburstMode"
+              class="btn btn-scenario"
+              data-scenario="cloudburst"
+            >
+              <i class="bi bi-cloud-lightning-rain-fill me-1"></i>Cloudburst
+            </button>
+          </div>
+
+          <!-- Utility Buttons -->
+          <div class="d-flex align-items-center gap-1">
+            <button
+              type="button"
+              id="btnExportCsv"
+              class="btn btn-sm btn-outline-light"
+              title="Download network telemetry snapshot as CSV"
+            >
+              <i class="bi bi-download me-1"></i><span class="d-xl-none d-xxl-inline">CSV</span>
+            </button>
+
+            <button
+              type="button"
+              id="btnThemeToggle"
+              class="btn btn-sm btn-outline-light"
+              title="Toggle Command Dark / Daylight Mode"
+              aria-label="Toggle color theme"
+            >
+              <i id="themeIcon" class="bi bi-sun-fill"></i>
+            </button>
+
+            <button
+              type="button"
+              class="btn btn-sm btn-outline-info d-flex align-items-center gap-1"
+              data-bs-toggle="modal"
+              data-bs-target="#methodologyModal"
+            >
+              <i class="bi bi-diagram-3-fill"></i>
+              <span>Model</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Dashboard Container -->
+  <main class="container-fluid px-3 px-lg-4 py-3 py-lg-4">
+    <!-- Pan-India Hilly Network Triage Summary Strip -->
+    <section class="triage-strip mb-3" aria-label="Network-wide risk summary">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <span class="xsmall text-uppercase fw-bold letter-spacing-wide text-muted-custom me-1">
+            <i class="bi bi-broadcast me-1 text-info"></i>Network Triage (8 Basins):
+          </span>
+          <button type="button" class="triage-chip triage-crit" data-quick-filter="critical">
+            Critical: <strong id="countCritical" class="font-mono">0</strong>
+          </button>
+          <button type="button" class="triage-chip triage-high" data-quick-filter="high">
+            High: <strong id="countHigh" class="font-mono">0</strong>
+          </button>
+          <button type="button" class="triage-chip triage-mod" data-quick-filter="moderate">
+            Moderate: <strong id="countModerate" class="font-mono">0</strong>
+          </button>
+          <button type="button" class="triage-chip triage-low" data-quick-filter="low">
+            Low: <strong id="countLow" class="font-mono">0</strong>
+          </button>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-3 xsmall text-muted-custom">
+          <span>
+            <i class="bi bi-people-fill text-info me-1"></i>
+            High/Critical Exposed Pop: <strong id="exposedPopTotal" class="font-mono text-emphasis">0</strong>
+          </span>
+          <span>
+            <i class="bi bi-hdd-network-fill text-success me-1"></i>
+            Sensors Online: <strong class="font-mono text-emphasis">32 / 32</strong>
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dynamic Emergency Status Banner -->
+    <section
+      id="emergencyBanner"
+      class="emergency-banner alert-banner-low mb-4"
+      role="status"
+      aria-live="polite"
+    >
+      <div class="d-flex flex-column flex-xl-row align-items-start align-items-xl-center justify-content-between gap-3">
+        <div class="d-flex align-items-start gap-3">
+          <div id="bannerIconWrap" class="banner-icon-wrap">
+            <i id="bannerIcon" class="bi bi-shield-check"></i>
+          </div>
+          <div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+              <span id="bannerAlertBadge" class="risk-pill badge-risk-low">LOW RISK</span>
+              <span id="bannerStationTag" class="fw-bold fs-6 text-emphasis">Station Name</span>
+              <span id="bannerCoords" class="badge bg-secondary-subtle text-secondary-emphasis font-mono xsmall">
+                --°N, --°E
+              </span>
+              <span id="whatIfIndicator" class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle d-none">
+                <i class="bi bi-sliders me-1"></i>What-If Simulation Active
+              </span>
+            </div>
+            <p id="bannerActionText" class="mb-1 small fw-medium text-emphasis">
+              Recommended action details appear here.
+            </p>
+            <div class="d-flex flex-wrap gap-3 xsmall text-muted-custom">
+              <span><i class="bi bi-signpost-split me-1"></i>Evacuation Corridor: <strong id="bannerEvacZone" class="text-emphasis">--</strong></span>
+              <span><i class="bi bi-people me-1"></i>Downstream Exposure: <strong id="bannerPop" class="font-mono text-emphasis">--</strong></span>
+              <span><i class="bi bi-hourglass-split me-1"></i>Danger ETA: <strong id="bannerEta" class="font-mono text-emphasis">--</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-3 ms-xl-auto">
+          <div class="banner-metric text-xl-end">
+            <div class="text-uppercase xsmall fw-semibold text-muted-custom">Est. Lead Time</div>
+            <div id="bannerLeadTime" class="fw-bold font-mono text-emphasis">--</div>
+          </div>
+          <div class="banner-metric text-xl-end">
+            <div class="text-uppercase xsmall fw-semibold text-muted-custom">Risk Index</div>
+            <div id="bannerScore" class="fw-bold font-mono fs-5 text-emphasis">-- / 100</div>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <button
+              type="button"
+              id="btnOpenCapModal"
+              class="btn btn-sm btn-danger d-flex align-items-center gap-1"
+              data-bs-toggle="modal"
+              data-bs-target="#capAlertModal"
+            >
+              <i class="bi bi-megaphone-fill"></i>
+              <span>CAP Alert</span>
+            </button>
+            <button
+              type="button"
+              id="btnBannerReset"
+              class="btn btn-sm btn-outline-secondary d-none"
+            >
+              <i class="bi bi-arrow-counterclockwise me-1"></i>Reset
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Summary KPI Cards -->
+    <section class="row g-3 mb-4" aria-label="Key hydrological indicators">
+      <!-- KPI 1: Rainfall -->
+      <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card kpi-card h-100">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+              <div>
+                <span class="kpi-label d-block">Doppler / AWS Rainfall</span>
+                <span class="xsmall text-muted-custom">Weight: 35%</span>
+              </div>
+              <span class="kpi-icon kpi-icon-rain">
+                <i class="bi bi-cloud-rain-heavy-fill"></i>
+              </span>
+            </div>
+            <div class="d-flex align-items-baseline gap-2">
+              <span id="kpiRainfallValue" class="kpi-value font-mono">--</span>
+              <span class="text-muted-custom small fw-semibold">mm/hr</span>
+            </div>
+            <div class="progress mt-2 kpi-progress" aria-hidden="true">
+              <div id="kpiRainBar" class="progress-bar bg-primary" style="width: 0%"></div>
+            </div>
+            <div id="kpiRainfallSub" class="kpi-subtext mt-2">
+              12h Peak: -- mm/hr &bull; 3h Total: -- mm
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI 2: Soil Saturation -->
+      <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card kpi-card h-100">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+              <div>
+                <span class="kpi-label d-block">Soil Saturation</span>
+                <span class="xsmall text-muted-custom">Weight: 25%</span>
+              </div>
+              <span class="kpi-icon kpi-icon-soil">
+                <i class="bi bi-moisture"></i>
+              </span>
+            </div>
+            <div class="d-flex align-items-baseline gap-2">
+              <span id="kpiSoilValue" class="kpi-value font-mono">--</span>
+              <span class="text-muted-custom small fw-semibold">%</span>
+            </div>
+            <div class="progress mt-2 kpi-progress" aria-hidden="true">
+              <div id="kpiSoilBar" class="progress-bar bg-warning" style="width: 0%"></div>
+            </div>
+            <div id="kpiSoilSub" class="kpi-subtext mt-2">
+              Antecedent Wetness Index: --/100
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI 3: Water Level vs Danger -->
+      <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card kpi-card h-100">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+              <div>
+                <span class="kpi-label d-block">Stream Level / Danger</span>
+                <span class="xsmall text-muted-custom">Weight: 25%</span>
+              </div>
+              <span class="kpi-icon kpi-icon-river">
+                <i class="bi bi-water"></i>
+              </span>
+            </div>
+            <div class="d-flex align-items-baseline gap-2">
+              <span id="kpiWaterValue" class="kpi-value font-mono">--</span>
+              <span id="kpiDangerTarget" class="text-muted-custom small fw-semibold">/ -- m</span>
+            </div>
+            <div class="progress mt-2 kpi-progress" aria-hidden="true">
+              <div id="kpiWaterBar" class="progress-bar bg-info" style="width: 0%"></div>
+            </div>
+            <div id="kpiWaterSub" class="kpi-subtext mt-2">
+              Rise Rate: -- m/hr
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI 4: Composite Risk Gauge -->
+      <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card kpi-card h-100">
+          <div class="card-body d-flex flex-column justify-content-between">
+            <div class="d-flex justify-content-between align-items-start">
+              <div>
+                <span class="kpi-label d-block">Flash Flood Risk Index</span>
+                <span id="kpiRiskSub" class="xsmall text-muted-custom">Slope: --&deg; &bull; Elev: -- m</span>
+              </div>
+              <span id="kpiAlertBadge" class="risk-pill badge-risk-low">LOW</span>
+            </div>
+
+            <!-- Precision Semicircle SVG Gauge -->
+            <div class="risk-gauge-wrap my-1">
+              <svg viewBox="0 0 180 100" class="risk-gauge-svg" role="img" aria-label="Flash Flood Risk Gauge">
+                <path
+                  d="M 20 88 A 70 70 0 0 1 160 88"
+                  class="gauge-track"
+                />
+                <path
+                  id="gaugeArc"
+                  d="M 20 88 A 70 70 0 0 1 160 88"
+                  class="gauge-fill"
+                  stroke-dasharray="220"
+                  stroke-dashoffset="220"
+                />
+                <text x="90" y="72" text-anchor="middle" id="kpiRiskScore" class="gauge-score font-mono">0</text>
+                <text x="90" y="90" text-anchor="middle" class="gauge-sub">OUT OF 100</text>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Row 2: Geospatial GIS Map + Multi-Source Risk Fusion Breakdown -->
+    <section class="row g-3 mb-4">
+      <!-- Interactive Built-in Satellite Basin Map (Zero External Map API) -->
+      <div class="col-12 col-lg-6">
+        <div class="card panel-card h-100">
+          <div class="card-header panel-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+              <h2 class="h6 fw-bold mb-0">
+                <i class="bi bi-globe-central-south-asia text-info me-2"></i>Satellite Terrain &amp; Doppler Basin Map
+              </h2>
+              <small class="text-muted-custom">Built-in orbital relief &amp; precipitation cells &bull; Drag to pan, scroll to zoom</small>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-1">
+              <button
+                type="button"
+                id="btnToggleCloudOverlay"
+                class="btn btn-xs btn-outline-info active"
+                title="Toggle INSAT cloud & Doppler radar overlay"
+              >
+                <i class="bi bi-clouds-fill me-1"></i>Radar Clouds
+              </button>
+              <div class="btn-group btn-group-sm ms-1">
+                <button type="button" id="btnMapZoomIn" class="btn btn-xs btn-outline-secondary" title="Zoom in">
+                  <i class="bi bi-plus-lg"></i>
+                </button>
+                <button type="button" id="btnMapZoomOut" class="btn btn-xs btn-outline-secondary" title="Zoom out">
+                  <i class="bi bi-dash-lg"></i>
+                </button>
+                <button type="button" id="btnMapFitAll" class="btn btn-xs btn-outline-secondary" title="Reset to All India view">
+                  All India
+                </button>
+                <button type="button" id="btnMapFocusActive" class="btn btn-xs btn-outline-info" title="Focus on selected station">
+                  <i class="bi bi-crosshair"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="card-body p-2 position-relative">
+            <div id="satMapContainer" class="basin-map sat-map-wrap rounded-2">
+              <canvas id="satelliteMapCanvas"></canvas>
+              <div id="satMapCoords" class="sat-coords font-mono">23.50&deg;N, 82.50&deg;E</div>
+              <div id="satMapTooltip" class="sat-tooltip d-none"></div>
+              <div class="sat-badge">
+                <i class="bi bi-satellite me-1"></i>INSAT-3D / DEM Composite (Offline Built-in)
+              </div>
+            </div>
+            <div id="mapLegend" class="map-legend">
+              <span><i class="legend-dot" style="background:#dc2626"></i>Critical</span>
+              <span><i class="legend-dot" style="background:#ea580c"></i>High</span>
+              <span><i class="legend-dot" style="background:#d97706"></i>Moderate</span>
+              <span><i class="legend-dot" style="background:#16a34a"></i>Low</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Multi-Source Input Breakdown -->
+      <div class="col-12 col-lg-6">
+        <div class="card panel-card h-100">
+          <div class="card-header panel-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+              <h2 class="h6 fw-bold mb-0">
+                <i class="bi bi-layers-fill text-info me-2"></i>Multi-Source Risk Fusion Breakdown
+              </h2>
+              <small class="text-muted-custom">Real-time weighted contribution across 4 sensor layers</small>
+            </div>
+            <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle font-mono">
+              Total: <span id="breakdownTotalScore">--</span> / 100
+            </span>
+          </div>
+          <div class="card-body d-flex flex-column justify-content-between gap-3">
+            <!-- Source A -->
+            <div class="source-row">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <div>
+                  <span class="fw-semibold text-emphasis">(a) Doppler Radar &amp; AWS Rainfall</span>
+                  <span class="badge sensor-tag ms-1">35%</span>
+                </div>
+                <div class="font-mono small fw-bold">
+                  <span id="srcRainReading">-- mm/hr</span>
+                  <span class="text-muted-custom mx-1">&rarr;</span>
+                  <span id="srcRainContrib" class="text-primary">+-- pts</span>
+                </div>
+              </div>
+              <div class="progress source-progress">
+                <div id="srcRainBar" class="progress-bar bg-primary" style="width: 0%"></div>
+              </div>
+              <div class="d-flex justify-content-between xsmall text-muted-custom mt-1">
+                <span>Sub-Score: <strong id="srcRainSub" class="text-emphasis">--/100</strong></span>
+                <span id="srcRainNote">3-hr cumulative: -- mm</span>
+              </div>
+            </div>
+
+            <!-- Source B -->
+            <div class="source-row">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <div>
+                  <span class="fw-semibold text-emphasis">(b) Soil Moisture &amp; Antecedent Wetness</span>
+                  <span class="badge sensor-tag ms-1">25%</span>
+                </div>
+                <div class="font-mono small fw-bold">
+                  <span id="srcSoilReading">-- %</span>
+                  <span class="text-muted-custom mx-1">&rarr;</span>
+                  <span id="srcSoilContrib" class="text-warning">+-- pts</span>
+                </div>
+              </div>
+              <div class="progress source-progress">
+                <div id="srcSoilBar" class="progress-bar bg-warning" style="width: 0%"></div>
+              </div>
+              <div class="d-flex justify-content-between xsmall text-muted-custom mt-1">
+                <span>Sub-Score: <strong id="srcSoilSub" class="text-emphasis">--/100</strong></span>
+                <span>Infiltration saturation &amp; overland runoff driver</span>
+              </div>
+            </div>
+
+            <!-- Source C -->
+            <div class="source-row">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <div>
+                  <span class="fw-semibold text-emphasis">(c) Upstream Stream Gauge &amp; Rise Velocity</span>
+                  <span class="badge sensor-tag ms-1">25%</span>
+                </div>
+                <div class="font-mono small fw-bold">
+                  <span id="srcGaugeReading">-- m</span>
+                  <span class="text-muted-custom mx-1">&rarr;</span>
+                  <span id="srcGaugeContrib" class="text-info">+-- pts</span>
+                </div>
+              </div>
+              <div class="progress source-progress">
+                <div id="srcGaugeBar" class="progress-bar bg-info" style="width: 0%"></div>
+              </div>
+              <div class="d-flex justify-content-between xsmall text-muted-custom mt-1">
+                <span>Sub-Score: <strong id="srcGaugeSub" class="text-emphasis">--/100</strong></span>
+                <span id="srcGaugeNote">Rise velocity: -- m/hr</span>
+              </div>
+            </div>
+
+            <!-- Source D -->
+            <div class="source-row">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <div>
+                  <span class="fw-semibold text-emphasis">(d) DEM Slope &amp; Terrain Vulnerability</span>
+                  <span class="badge sensor-tag ms-1">15%</span>
+                </div>
+                <div class="font-mono small fw-bold">
+                  <span id="srcTerrainReading">--&deg; slope</span>
+                  <span class="text-muted-custom mx-1">&rarr;</span>
+                  <span id="srcTerrainContrib" class="text-danger">+-- pts</span>
+                </div>
+              </div>
+              <div class="progress source-progress">
+                <div id="srcTerrainBar" class="progress-bar bg-danger" style="width: 0%"></div>
+              </div>
+              <div class="d-flex justify-content-between xsmall text-muted-custom mt-1">
+                <span>Sub-Score: <strong id="srcTerrainSub" class="text-emphasis">--/100</strong></span>
+                <span id="srcTerrainCover">Basin characteristics</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Row 3: 12-Hour Hydrograph + What-If Parameter Stress Tester -->
+    <section class="row g-3 mb-4">
+      <!-- Rainfall vs Water Level Hydrograph -->
+      <div class="col-12 col-lg-7">
+        <div class="card panel-card h-100">
+          <div class="card-header panel-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+              <h2 class="h6 fw-bold mb-0">
+                <i class="bi bi-graph-up-arrow text-info me-2"></i>12-Hour Rainfall vs. Stream Water Level Hydrograph
+              </h2>
+              <small id="hydroChartSubtitle" class="text-muted-custom">
+                Selected station telemetry against warning and danger thresholds
+              </small>
+            </div>
+            <span id="hydroDangerPill" class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle font-mono">
+              Danger: -- m
+            </span>
+          </div>
+          <div class="card-body">
+            <div class="chart-container">
+              <canvas id="hydroChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- What-If / Parameter Tester -->
+      <div class="col-12 col-lg-5">
+        <div class="card panel-card h-100">
+          <div class="card-header panel-header d-flex justify-content-between align-items-center">
+            <div>
+              <h2 class="h6 fw-bold mb-0">
+                <i class="bi bi-sliders2 text-info me-2"></i>What-If Stress-Test Simulator
+              </h2>
+              <small class="text-muted-custom">Test cloudburst &amp; upstream surge sensitivity in real time</small>
+            </div>
+            <button
+              type="button"
+              id="btnResetWhatIf"
+              class="btn btn-xs btn-outline-secondary"
+              title="Reset sliders to selected station telemetry"
+            >
+              <i class="bi bi-arrow-counterclockwise me-1"></i>Reset
+            </button>
+          </div>
+          <div class="card-body d-flex flex-column justify-content-between gap-2">
+            <!-- Slider 1: Rainfall -->
+            <div>
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <label for="sliderRainfall" class="form-label fw-semibold small mb-0">
+                  Rainfall Intensity (Doppler/AWS)
+                </label>
+                <span id="valSliderRainfall" class="badge text-bg-primary font-mono">0 mm/hr</span>
+              </div>
+              <input type="range" class="form-range" id="sliderRainfall" min="0" max="150" step="1" />
+              <div class="d-flex justify-content-between xsmall text-muted-custom">
+                <span>0 mm/hr</span>
+                <span>50 (Heavy)</span>
+                <span>100+ (Cloudburst)</span>
+              </div>
+            </div>
+
+            <!-- Slider 2: Soil Moisture -->
+            <div>
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <label for="sliderSoil" class="form-label fw-semibold small mb-0">
+                  Soil Moisture Saturation
+                </label>
+                <span id="valSliderSoil" class="badge text-bg-warning font-mono">0 %</span>
+              </div>
+              <input type="range" class="form-range" id="sliderSoil" min="15" max="100" step="1" />
+              <div class="d-flex justify-content-between xsmall text-muted-custom">
+                <span>15% (Dry)</span>
+                <span>60% (Wet)</span>
+                <span>100% (Saturated)</span>
+              </div>
+            </div>
+
+            <!-- Slider 3: Stream Water Level -->
+            <div>
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <label for="sliderWater" class="form-label fw-semibold small mb-0">
+                  Stream Water Level
+                </label>
+                <span id="valSliderWater" class="badge text-bg-info font-mono">0.00 m</span>
+              </div>
+              <input type="range" class="form-range" id="sliderWater" min="0.5" max="8.5" step="0.05" />
+              <div class="d-flex justify-content-between xsmall text-muted-custom">
+                <span>0.5 m</span>
+                <span id="sliderDangerMarker">Danger: -- m</span>
+                <span>8.5 m</span>
+              </div>
+            </div>
+
+            <!-- Slider 4: Upstream Rise Velocity -->
+            <div>
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <label for="sliderRiseRate" class="form-label fw-semibold small mb-0">
+                  Gauge Rise Velocity
+                </label>
+                <span id="valSliderRiseRate" class="badge text-bg-secondary font-mono">0.00 m/hr</span>
+              </div>
+              <input type="range" class="form-range" id="sliderRiseRate" min="0" max="1.5" step="0.05" />
+            </div>
+
+            <!-- Judge Quick-Test Presets & Output -->
+            <div class="whatif-result-box p-3 rounded-3 border mt-1">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-1 mb-2">
+                <span class="xsmall fw-bold text-uppercase text-muted-custom">Quick Scenario Presets</span>
+                <div class="d-flex gap-1">
+                  <button type="button" id="btnSimulateSpike" class="btn btn-xs btn-outline-danger">
+                    <i class="bi bi-lightning-charge-fill me-1"></i>Cloudburst
+                  </button>
+                  <button type="button" id="btnSimulateGlof" class="btn btn-xs btn-outline-warning">
+                    <i class="bi bi-tsunami me-1"></i>Upstream Surge
+                  </button>
+                </div>
+              </div>
+              <div class="d-flex align-items-center justify-content-between gap-2">
+                <div>
+                  <span id="whatIfScore" class="fs-4 fw-bold font-mono text-emphasis">--</span>
+                  <span class="text-muted-custom small">/ 100</span>
+                </div>
+                <span id="whatIfBadge" class="risk-pill badge-risk-low">LOW</span>
+              </div>
+              <div id="whatIfAdvice" class="xsmall text-muted-custom mt-2 mb-0">
+                Move any slider above to run real-time sensitivity testing.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Row 4: Multi-Source Contribution / Radar + Live Event & CAP Dispatch Log -->
+    <section class="row g-3 mb-4">
+      <!-- Risk Contribution / Radar Chart -->
+      <div class="col-12 col-lg-5">
+        <div class="card panel-card h-100">
+          <div class="card-header panel-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+              <h2 class="h6 fw-bold mb-0">
+                <i class="bi bi-pie-chart-fill text-info me-2"></i>Multi-Source Risk Profile
+              </h2>
+              <small class="text-muted-custom">Switch between weighted points and normalized radar</small>
+            </div>
+            <div class="btn-group btn-group-sm" role="group" aria-label="Chart mode toggle">
+              <button type="button" id="btnChartBar" class="btn btn-xs btn-outline-info active">Points</button>
+              <button type="button" id="btnChartRadar" class="btn btn-xs btn-outline-info">Radar</button>
+            </div>
+          </div>
+          <div class="card-body d-flex flex-column justify-content-center">
+            <div class="chart-container-sm">
+              <canvas id="sourceChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Automated Early Warning & CAP Dispatch Log -->
+      <div class="col-12 col-lg-7">
+        <div class="card panel-card h-100">
+          <div class="card-header panel-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+              <h2 class="h6 fw-bold mb-0">
+                <i class="bi bi-journal-text text-info me-2"></i>Automated Early Warning &amp; CAP Dispatch Log
+              </h2>
+              <small class="text-muted-custom">Threshold triggers, live telemetry events &amp; NDMA CAP v1.2 alerts</small>
+            </div>
+            <div class="d-flex gap-1">
+              <button type="button" id="btnClearLog" class="btn btn-xs btn-outline-secondary">Clear Log</button>
+            </div>
+          </div>
+          <div class="card-body p-0">
+            <div id="eventLogList" class="event-log-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Row 5: Filterable Hilly Monitoring Stations Table -->
+    <section class="card panel-card mb-4">
+      <div class="card-header panel-header">
+        <div class="row g-2 align-items-center">
+          <div class="col-12 col-lg-4">
+            <h2 class="h6 fw-bold mb-0">
+              <i class="bi bi-table text-info me-2"></i>Hilly Sub-Watershed Monitoring Network
+            </h2>
+            <small class="text-muted-custom">
+              Showing <span id="tableCount">0</span> of <span id="tableTotal">0</span> active stations
+            </small>
+          </div>
+
+          <div class="col-12 col-md-6 col-lg-3">
+            <div class="input-group input-group-sm">
+              <span class="input-group-text input-group-themed"><i class="bi bi-search"></i></span>
+              <input
+                type="search"
+                id="stationSearch"
+                class="form-control input-themed"
+                placeholder="Search station, river, district..."
+                aria-label="Search monitoring stations"
+              />
+            </div>
+          </div>
+
+          <div class="col-12 col-md-6 col-lg-2">
+            <select id="regionFilter" class="form-select form-select-sm input-themed" aria-label="Filter by region">
+              <option value="all">All Regions</option>
+            </select>
+          </div>
+
+          <div class="col-12 col-lg-3 d-flex flex-wrap justify-content-lg-end gap-1" role="group" aria-label="Filter by alert level">
+            <button type="button" class="btn btn-xs btn-filter active" data-risk-filter="all">All</button>
+            <button type="button" class="btn btn-xs btn-filter" data-risk-filter="critical">Critical</button>
+            <button type="button" class="btn btn-xs btn-filter" data-risk-filter="high">High</button>
+            <button type="button" class="btn btn-xs btn-filter" data-risk-filter="moderate">Moderate</button>
+            <button type="button" class="btn btn-xs btn-filter" data-risk-filter="low">Low</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 station-table">
+          <thead>
+            <tr>
+              <th>Station &amp; Sub-Watershed</th>
+              <th>Region / River</th>
+              <th class="text-end">Rainfall</th>
+              <th class="text-end">Soil Sat.</th>
+              <th class="text-end">Level / Danger</th>
+              <th class="text-center">Risk Index</th>
+              <th>Danger ETA &amp; Exposure</th>
+              <th>Recommended Action</th>
+              <th class="text-end">Inspect</th>
+            </tr>
+          </thead>
+          <tbody id="stationsTableBody"></tbody>
+        </table>
+      </div>
+
+      <div id="emptyTableState" class="text-center py-5 d-none">
+        <i class="bi bi-funnel fs-2 text-muted-custom d-block mb-2"></i>
+        <p class="text-muted-custom mb-2">No monitoring stations match the selected filters.</p>
+        <button type="button" id="btnClearFilters" class="btn btn-sm btn-outline-info">
+          Clear All Filters
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer border-top py-3">
+    <div class="container-fluid px-3 px-lg-4 d-flex flex-column flex-md-row justify-content-between align-items-center gap-2 small text-muted-custom">
+      <div>
+        <strong class="text-emphasis">Flash Flood Prediction</strong> &mdash; SIH26192 Multi-Source Early Warning for Hilly Regions
+      </div>
+      <div class="text-center text-md-end">
+        <span>Disclaimer: Uses simulated multi-source telemetry datasets for demonstration.</span>
+        <button
+          type="button"
+          class="btn btn-link btn-sm p-0 ms-2 align-baseline text-decoration-none text-info"
+          data-bs-toggle="modal"
+          data-bs-target="#methodologyModal"
+        >
+          Scoring Model
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Multi-Source Methodology Modal -->
+  <div
+    class="modal fade"
+    id="methodologyModal"
+    tabindex="-1"
+    aria-labelledby="methodologyModalLabel"
+    aria-hidden="true"
+  >
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content modal-themed">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold" id="methodologyModalLabel">
+            <i class="bi bi-diagram-3-fill text-info me-2"></i>SIH26192 Multi-Source Prediction Methodology
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p class="text-muted-custom">
+            Hilly flash floods develop rapidly (often within 15–60 minutes) due to steep orographic
+            convection, saturated thin mountain soils, and confined valley drainage. This system fuses
+            four complementary data streams into a 0–100 <strong>Flash Flood Risk Index</strong>:
+          </p>
+
+          <div class="table-responsive mb-3">
+            <table class="table table-sm table-bordered align-middle table-themed">
+              <thead>
+                <tr>
+                  <th>Data Source</th>
+                  <th>Weight</th>
+                  <th>Primary Signal &amp; Physical Role</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>(a) Doppler Radar &amp; AWS Rainfall</strong></td>
+                  <td class="font-mono">35%</td>
+                  <td>Current mm/hr intensity (72%) + trailing 3-hr accumulation (28%) relative to IMD cloudburst benchmark (100 mm/hr).</td>
+                </tr>
+                <tr>
+                  <td><strong>(b) Soil Moisture &amp; Antecedent Wetness</strong></td>
+                  <td class="font-mono">25%</td>
+                  <td>Volumetric soil saturation % (75%) + antecedent wetness index (25%), governing surface runoff conversion.</td>
+                </tr>
+                <tr>
+                  <td><strong>(c) Upstream Stream / River Gauge</strong></td>
+                  <td class="font-mono">25%</td>
+                  <td>Water level vs. station danger threshold (65%) + hourly rise velocity m/hr (35%) capturing incoming surge waves.</td>
+                </tr>
+                <tr>
+                  <td><strong>(d) DEM Terrain, Slope &amp; Basin Relief</strong></td>
+                  <td class="font-mono">15%</td>
+                  <td>GIS slope angle, glacio-fluvial/land-cover permeability, and drainage density.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h6 class="fw-bold mb-2">Alert Classification Thresholds</h6>
+          <div class="row g-2">
+            <div class="col-6 col-md-3">
+              <div class="p-2 rounded border modal-card-sub">
+                <span class="risk-pill badge-risk-low d-inline-block mb-1">LOW (0–29)</span>
+                <div class="xsmall text-muted-custom">Nominal telemetry &amp; routine polling.</div>
+              </div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="p-2 rounded border modal-card-sub">
+                <span class="risk-pill badge-risk-moderate d-inline-block mb-1">MODERATE (30–54)</span>
+                <div class="xsmall text-muted-custom">Advisory watch; clear culverts &amp; ready teams.</div>
+              </div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="p-2 rounded border modal-card-sub">
+                <span class="risk-pill badge-risk-high d-inline-block mb-1">HIGH (55–74)</span>
+                <div class="xsmall text-muted-custom">Warning; restrict valley access &amp; stage shelters.</div>
+              </div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="p-2 rounded border modal-card-sub">
+                <span class="risk-pill badge-risk-critical d-inline-block mb-1">CRITICAL (75–100)</span>
+                <div class="xsmall text-muted-custom">Immediate evacuation &amp; CAP/SMS sirens.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-info btn-sm fw-semibold" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CAP v1.2 Emergency Alert Dispatch Modal -->
+  <div
+    class="modal fade"
+    id="capAlertModal"
+    tabindex="-1"
+    aria-labelledby="capAlertModalLabel"
+    aria-hidden="true"
+  >
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content modal-themed">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold" id="capAlertModalLabel">
+            <i class="bi bi-megaphone-fill text-danger me-2"></i>NDMA Common Alerting Protocol (CAP v1.2) Dispatch
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small text-muted-custom">
+            Standards-compliant emergency alert payload synthesized for District Disaster Management
+            Authority (DDMA) SMS/Cell-Broadcast, siren towers, and SDRF units:
+          </p>
+          <pre id="capJsonPreview" class="cap-pre font-mono p-3 rounded-2"></pre>
+          <div id="capDispatchFeedback" class="alert alert-success py-2 px-3 small d-none mb-0">
+            <i class="bi bi-check-circle-fill me-1"></i>
+            Simulated CAP v1.2 broadcast logged to dispatch feed &amp; copied payload summary.
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" id="btnDownloadCapJson" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-filetype-json me-1"></i>Download CAP JSON
+          </button>
+          <button type="button" id="btnBroadcastCap" class="btn btn-danger btn-sm fw-semibold">
+            <i class="bi bi-broadcast-pin me-1"></i>Simulate Broadcast
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/predictor.js"></script>
+  <script src="js/satmap.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
